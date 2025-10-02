@@ -1,0 +1,10 @@
+{
+  "roles": {
+    "User_UID_From_Auth_1": "dispatch",
+    "User_UID_From_Auth_2": "operator"
+  },
+  "fleet_status": {
+    "1845": { "route": "M41", "status": "on-time", "assigned_staff_id": "1001" },
+    "2012": { "route": "343", "status": "delay", "assigned_staff_id": "2001" }
+  }
+}

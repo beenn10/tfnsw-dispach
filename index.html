@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TfNSW Operations System - Firebase Live</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <script>
+        // =================================================================
+        // !!! IMPORTANT: REPLACE THESE WITH YOUR FIREBASE PROJECT CONFIG !!!
+        // =================================================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyCt67cXb4wT3fUyjcNdossa6k-hinO5afk",
+            authDomain: "tfnsw-dispatch-system.firebaseapp.com",
+            databaseURL: "https://tfnsw-dispatch-system-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "tfnsw-dispatch-system",
+            storageBucket: "tfnsw-dispatch-system.appspot.com",
+            messagingSenderId: "275744212271",
+            appId: "1:275744212271:web:5524d7a1b7d55511d3cdda",
+            measurementId: "G-CCH4ZJ3PZ1"
+        };
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const database = firebase.database();
+    </script>
+    
+    <style>
+        /* --- General Reset & Styling --- */
+        body {
+            font-family: 'Arial', sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f4f7f6;
+            color: #333;
+        }
+
+        /* --- Header Styling --- */
+        header {
+            background-color: #0099cc; /* TfNSW Blue */
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        header h1 { margin: 0; font-size: 1.8em; }
+        .logo-text { font-weight: bold; letter-spacing: 1px; }
+
+        /* --- Main Content Layout --- */
+        .container {
+            max-width: 1200px;
+            margin: 40px auto;
+            padding: 20px;
+        }
+
+        /* --- Card & Section Styling --- */
+        .card {
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+            padding: 20px;
+            margin-bottom: 25px;
+        }
+
+        .card h2 {
+            color: #0099cc;
+            border-bottom: 2px solid #e0e0e0;
+            padding-bottom: 10px;
+            margin-top: 0;
+            margin-bottom: 15px;
+            font-size: 1.5em;
+        }
+        
+        /* Dispatch Grid */
+        .dispatch-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+        }
+
+        .bus-list { list-style: none; padding: 0; }
+        .bus-list li {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.95em;
+        }
+
+        /* Status Colors */
+        .status-on-time { color: green; font-weight: bold; }
+        .status-delay { color: orange; font-weight: bold; }
+        .status-breakdown { color: red; font-weight: bold; }
+
+        /* Planning Form Styling */
+        .planning-form input, .planning-form select {
+            width: 100%;
+            padding: 8px;
+            margin-bottom: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        .planning-form label {
+            display: block;
+            font-size: 0.9em;
+            font-weight: bold;
+            margin-bottom: 3px;
+            color: #555;
+        }
+
+        /* Login Styling */
+        #login-page {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 80vh;
+        }
+
+        .login-box { width: 350px; padding: 30px; text-align: center; }
+        .login-box h2 { color: #0099cc; margin-bottom: 25px; }
+
+        .input-group { margin-bottom: 15px; text-align: left; }
+        .input-group input { padding: 10px; border: 1px solid #ccc; border-radius: 4px; }
+        .input-group label { display: block; margin-bottom: 5px; font-weight: bold; }
+
+        .login-btn, .action-btn {
+            background-color: #0099cc;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1em;
+            width: 100%;
+            transition: background-color 0.3s;
+            margin-top: 10px;
+        }
+        .action-btn { width: auto; margin-right: 10px; }
+        .login-btn:hover, .action-btn:hover { background-color: #007bb5; }
+
+        /* Utility Classes */
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div id="login-page">
+        <div class="card login-box">
+            <h2>TfNSW Operations Login (Firebase Auth)</h2>
+            <form id="login-form">
+                <div class="input-group">
+                    <label for="username">Email Address</label>
+                    <input type="email" id="username" name="username" placeholder="user@tfnsw.com" required>
+                </div>
+                <div class="input-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" name="password" required>
+                </div>
+                <button type="submit" class="login-btn">Login</button>
+            </form>
+            <p style="margin-top: 20px; font-size: 0.9em;">
+                **Live System:** Login uses Firebase Email/Password Authentication.
+            </p>
+        </div>
+    </div>
+
+    <header class="hidden" id="app-header">
+        <h1 id="header-title"><span class="logo-text">TfNSW</span> System</h1>
+        <button class="action-btn" onclick="logout()">Logout</button>
+    </header>
+
+    <div class="container hidden" id="app-content">
+
+        <div id="dispatch-dashboard" class="hidden">
+            <div class="dispatch-grid">
+                <div class="main-dispatch-view">
+                    
+                    <div class="card" style="background-color: #e6f7ff;">
+                        <h2>Live Fleet Roster</h2>
+                        <div style="display: flex; gap: 15px; align-items: center;">
+                            <input type="text" id="route-search" onkeyup="filterBuses()" placeholder="Search Route or Bus ID..." style="padding: 8px; border: 1px solid #ccc; border-radius: 4px; flex-grow: 1;">
+                            <select id="status-filter" onchange="filterBuses()" style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+                                <option value="all">Filter by Status (All)</option>
+                                <option value="on-time">ON TIME</option>
+                                <option value="delay">DELAY</option>
+                                <option value="breakdown">BREAKDOWN</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <h2>Active Buses & Assignments (Real-time)</h2>
+                        <ul class="bus-list" id="fleet-list">
+                            <li style="justify-content: center; color: #555;">... Loading Live Fleet Data from Firebase ...</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="side-panel">
+                    <div class="card">
+                        <h2>Shift Assignment Tool</h2>
+                        <form id="assignment-form" class="planning-form">
+                             <label for="p-bus">Bus ID (Key)</label>
+                             <input type="text" id="p-bus" placeholder="e.g., 2101" required>
+
+                             <label for="p-route">Route</label>
+                             <input type="text" id="p-route" placeholder="e.g., 880 or M41" required>
+                             
+                             <label for="p-driver">Staff ID (Assignment)</label>
+                             <input type="text" id="p-driver" placeholder="Enter Staff ID/UID" required>
+
+                             <label for="p-status">Initial Status</label>
+                             <select id="p-status">
+                                <option value="on-time">On Time</option>
+                                <option value="delay">Delayed</option>
+                                <option value="breakdown">Breakdown</option>
+                             </select>
+
+                             <button type="submit" class="action-btn" style="width: 100%; margin-top: 15px;">Assign & Update Database</button>
+                        </form>
+                    </div>
+
+                    <div class="card">
+                        <h2>Alerts & Messages</h2>
+                        <p style="color: orange; font-weight: bold;">**ALERT:** Heavy traffic on M5 Motorway. Diversion recommended for Route M52.</p>
+                        <hr>
+                        <p>ACTION REQUIRED: Assign recovery bus for Route 400 breakdown.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="operator-dashboard" class="hidden">
+            <div class="card" style="max-width: 600px; margin: 0 auto;">
+                <h2>Your Current Duty (Live Status)</h2>
+                <div id="operator-details">
+                    <p>Loading duty details...</p>
+                </div>
+
+                <hr style="margin: 20px 0;">
+                
+                <h2>Update Status</h2>
+                <select id="op-status-update" style="width: 100%; padding: 10px; margin-bottom: 10px;">
+                    <option value="on-time">1. ON TIME</option>
+                    <option value="delay">2. DELAY</option>
+                    <option value="breakdown">3. BREAKDOWN</option>
+                </select>
+                <button class="action-btn" style="width: 100%;" onclick="updateBusStatus()">Send Live Status Update</button>
+
+                <hr style="margin: 20px 0;">
+
+                <h2>Messages from Dispatch</h2>
+                <p>No new messages.</p>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Note: Firebase setup is in the head section.
+        
+        const loginPage = document.getElementById('login-page');
+        const appHeader = document.getElementById('app-header');
+        const appContent = document.getElementById('app-content');
+        const dispatchDashboard = document.getElementById('dispatch-dashboard');
+        const operatorDashboard = document.getElementById('operator-dashboard');
+        const headerTitle = document.getElementById('header-title');
+        const fleetList = document.getElementById('fleet-list');
+        const operatorDetails = document.getElementById('operator-details');
+        
+        let currentBusId = null; // Store the operator's assigned bus ID
+
+        // 1. LOGIN HANDLER
+        document.getElementById('login-form').addEventListener('submit', function(event) {
+            event.preventDefault(); 
+            const email = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value;
+
+            auth.signInWithEmailAndPassword(email, password)
+                .then((userCredential) => {
+                    const user = userCredential.user;
+                    checkUserRole(user.uid);
+                })
+                .catch((error) => {
+                    alert(`Login Failed: ${error.message}`);
+                });
+        });
+
+        // 2. ROLE CHECKER (Uses Realtime Database)
+        function checkUserRole(uid) {
+            database.ref('/roles/' + uid).once('value')
+                .then((snapshot) => {
+                    const role = snapshot.val();
+                    if (role) {
+                        showDashboard(role, uid);
+                    } else {
+                        alert('Access Denied: Your user role is not defined in the system.');
+                        auth.signOut();
+                    }
+                })
+                .catch(error => {
+                    alert('Database Error: Could not check user role.');
+                    auth.signOut();
+                });
+        }
+
+        // 3. DASHBOARD DISPLAY
+        function showDashboard(role, uid) {
+            loginPage.classList.add('hidden');
+            appHeader.classList.remove('hidden');
+            appContent.classList.remove('hidden');
+
+            if (role === 'dispatch' || role === 'manager') {
+                dispatchDashboard.classList.remove('hidden');
+                operatorDashboard.classList.add('hidden');
+                headerTitle.innerHTML = `<span class="logo-text">TfNSW</span> Planning & Dispatch (${role.toUpperCase()})`;
+                startRealtimeFleetListener();
+            } else if (role === 'operator') {
+                operatorDashboard.classList.remove('hidden');
+                dispatchDashboard.classList.add('hidden');
+                headerTitle.innerHTML = `<span class="logo-text">TfNSW</span> Bus Operator (UID: ${uid.substring(0,6)}...)`;
+                startOperatorDutyListener(uid); // Start listening for the operator's specific duty
+            }
+        }
+
+        // 4. REALTIME FLEET LISTENER (Dispatch View)
+        function startRealtimeFleetListener() {
+            const fleetRef = database.ref('fleet_status');
+            
+            fleetRef.on('value', (snapshot) => {
+                fleetList.innerHTML = '';
+                snapshot.forEach((busSnapshot) => {
+                    const busId = busSnapshot.key;
+                    const data = busSnapshot.val();
+
+                    const statusClass = data.status;
+                    const statusText = statusClass.toUpperCase().replace('-', ' ');
+                    
+                    const li = document.createElement('li');
+                    li.innerHTML = `
+                        <strong>Route: ${data.route}</strong> | Bus: ${busId} | Staff ID: ${data.assigned_staff_id || '[UNASSIGNED]'}
+                        <span class="status-${statusClass}" data-status="${statusClass}">${statusText}</span>
+                    `;
+                    fleetList.appendChild(li);
+                });
+            });
+        }
+        
+        // 5. OPERATOR DUTY LISTENER (Operator View)
+        function startOperatorDutyListener(uid) {
+             // Search the fleet_status node for a bus assigned to this UID
+             database.ref('fleet_status').orderByChild('assigned_staff_id').equalTo(uid)
+                 .on('value', (snapshot) => {
+                     operatorDetails.innerHTML = '';
+                     
+                     if (snapshot.exists()) {
+                         snapshot.forEach((busSnapshot) => {
+                             const busId = busSnapshot.key;
+                             const data = busSnapshot.val();
+                             
+                             // Set global variable for status update
+                             currentBusId = busId; 
+                             
+                             operatorDetails.innerHTML = `
+                                 <p><strong>Staff UID:</strong> ${uid}</p>
+                                 <p><strong>Current Bus:</strong> ${busId}</p>
+                                 <p><strong>Current Route:</strong> ${data.route}</p>
+                                 <p style="font-size: 1.2em;"><strong>STATUS:</strong> <span class="status-${data.status}">${data.status.toUpperCase().replace('-', ' ')}</span></p>
+                             `;
+                         });
+                     } else {
+                         operatorDetails.innerHTML = `<p style="color:red; font-weight:bold;">No active duty assigned. Awaiting assignment from Planning.</p>`;
+                     }
+                 });
+        }
+
+        // 6. DISPATCH: MANUAL ASSIGNMENT
+        document.getElementById('assignment-form').addEventListener('submit', function(event) {
+            event.preventDefault();
+            const busId = document.getElementById('p-bus').value.trim();
+            const route = document.getElementById('p-route').value.trim();
+            const driverId = document.getElementById('p-driver').value.trim();
+            const status = document.getElementById('p-status').value;
+            
+            if (busId && route && driverId) {
+                database.ref('fleet_status/' + busId).set({
+                    route: route,
+                    assigned_staff_id: driverId,
+                    status: status
+                })
+                .then(() => {
+                    alert('Assignment successful! The system has been updated.');
+                    document.getElementById('assignment-form').reset();
+                })
+                .catch((error) => {
+                    alert('Error assigning bus: ' + error.message);
+                });
+            }
+        });
+
+        // 7. OPERATOR: STATUS UPDATE
+        function updateBusStatus() {
+            if (!currentBusId) {
+                alert("Cannot update: You are not currently assigned to a bus.");
+                return;
+            }
+            
+            const newStatus = document.getElementById('op-status-update').value;
+            
+            database.ref('fleet_status/' + currentBusId).update({
+                status: newStatus
+            })
+            .then(() => {
+                alert(`Status for Bus ${currentBusId} updated to ${newStatus.toUpperCase().replace('-', ' ')}!`);
+            })
+            .catch((error) => {
+                alert('Error updating status: ' + error.message);
+            });
+        }
+
+        // 8. LOGOUT HANDLER
+        function logout() {
+            auth.signOut().then(() => {
+                appHeader.classList.add('hidden');
+                appContent.classList.add('hidden');
+                dispatchDashboard.classList.add('hidden');
+                operatorDashboard.classList.add('hidden');
+                loginPage.classList.remove('hidden');
+                document.getElementById('login-form').reset();
+            }).catch((error) => {
+                alert(`Logout error: ${error.message}`);
+            });
+        }
+        
+        // 9. FILTER FUNCTION (remains for local filtering of the live list)
+        function filterBuses() {
+            const searchInput = document.getElementById('route-search').value.toUpperCase();
+            const statusFilter = document.getElementById('status-filter').value;
+            const buses = fleetList.getElementsByTagName('li');
+
+            for (let i = 0; i < buses.length; i++) {
+                const busItem = buses[i];
+                const textValue = busItem.textContent || busItem.innerText;
+                const statusElement = busItem.querySelector('span[data-status]');
+                const busStatus = statusElement ? statusElement.getAttribute('data-status') : 'unknown';
+                
+                let matchesSearch = textValue.toUpperCase().indexOf(searchInput) > -1;
+                let matchesStatus = (statusFilter === 'all' || busStatus === statusFilter);
+
+                if (matchesSearch && matchesStatus) {
+                    busItem.style.display = 'flex';
+                } else {
+                    busItem.style.display = 'none';
+                }
+            }
+        }
+    </script>
+
+</body>
+</html>
